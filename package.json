@@ -1,0 +1,77 @@
+{
+  "name": "local-od-quota",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    }
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0"
+  },
+  "dshGo": {
+    "v": 1,
+    "title": {
+      "zh": "OpenDesign 额度",
+      "en": "OpenDesign quota"
+    },
+    "icon": "wallet",
+    "contributes": {
+      "composer.actions": [
+        {
+          "id": "od-open",
+          "label": {
+            "zh": "OD",
+            "en": "OD"
+          },
+          "icon": "wallet",
+          "effect": {
+            "type": "open",
+            "page": "panel:od-quota-panel"
+          }
+        }
+      ],
+      "panels": [
+        {
+          "id": "od-quota-panel",
+          "title": {
+            "zh": "OD 额度",
+            "en": "OD quota"
+          },
+          "icon": "chart",
+          "placement": ["session.tab", "features"]
+        }
+      ],
+      "composer.docks": [
+        {
+          "id": "od-quota-dock",
+          "title": {
+            "zh": "OD 额度",
+            "en": "OD quota"
+          },
+          "icon": "wallet",
+          "view": "dock.json",
+          "collapsible": true,
+          "defaultCollapsed": false
+        }
+      ]
+    }
+  }
+}

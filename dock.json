@@ -1,0 +1,22 @@
+{
+  "v": 2,
+  "type": "stack",
+  "children": [
+    {
+      "type": "progress",
+      "value": { "$": "data.b1.value" },
+      "max": 100,
+      "label": { "$": "data.b1.label" },
+      "caption": { "$": "data.b1.caption" },
+      "tone": { "$": "data.b1.tone" }
+    },
+    {
+      "type": "progress",
+      "value": { "$": "data.b2.value" },
+      "max": 100,
+      "label": { "$": "data.b2.label" },
+      "caption": { "$": "data.b2.caption" },
+      "tone": { "$": "data.b2.tone" }
+    }
+  ]
+}
