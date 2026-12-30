@@ -1,6 +1,6 @@
 {
   "name": "local-od-quota",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "main": "lib/index.js",
@@ -29,25 +29,11 @@
   "dshGo": {
     "v": 1,
     "title": {
-      "zh": "OpenDesign 额度",
-      "en": "OpenDesign quota"
+      "zh": "OD 额度",
+      "en": "OD quota"
     },
     "icon": "wallet",
     "contributes": {
-      "composer.actions": [
-        {
-          "id": "od-open",
-          "label": {
-            "zh": "OD",
-            "en": "OD"
-          },
-          "icon": "wallet",
-          "effect": {
-            "type": "open",
-            "page": "panel:od-quota-panel"
-          }
-        }
-      ],
       "panels": [
         {
           "id": "od-quota-panel",
@@ -56,7 +42,10 @@
             "en": "OD quota"
           },
           "icon": "chart",
-          "placement": ["session.tab", "features"]
+          "placement": [
+            "session.tab",
+            "features"
+          ]
         }
       ],
       "composer.docks": [
