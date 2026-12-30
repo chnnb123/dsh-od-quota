@@ -27,6 +27,11 @@ window.__ModuleLoader__.load({
       .odq-bar-track{position:relative;display:inline-block;width:48px;height:5px;border-radius:999px;background:rgba(127,127,127,.22);overflow:hidden}
       .odq-bar-fill{display:block;height:100%;border-radius:999px;background:#22c55e;transition:width .25s ease}
       .odq-bar-pct{font-variant-numeric:tabular-nums;min-width:34px;text-align:right}
+      .odq-mini-stack{display:flex;flex-direction:column;gap:2px;width:40px}
+      .odq-mini-track{position:relative;display:block;height:4px;border-radius:999px;background:rgba(127,127,127,.22);overflow:hidden}
+      .odq-mini-fill{display:block;height:100%;border-radius:999px;background:#22c55e}
+      .odq-mini-fill.warn{background:#eab308}
+      .odq-mini-fill.bad{background:#ef4444}
       .odq-win{margin:8px 0}
       .odq-win-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
       .odq-win-label{font-size:12px}
@@ -123,7 +128,7 @@ window.__ModuleLoader__.load({
         return { mode: 'text', label: 'OD 无套餐' }
       }
       const worst = windows.reduce((low, entry) => (entry.remainingPct < low.remainingPct ? entry : low), windows[0])
-      return { mode: 'bar', pct: worst.remainingPct }
+      return { mode: 'bar', pct: worst.remainingPct, windows: windows.slice(0, 2) }
     }
 
     function windowNodes(snapshot) {
@@ -243,23 +248,29 @@ window.__ModuleLoader__.load({
       const summary = pillSummary(snapshot)
       const pillContent = summary.mode === 'bar'
         ? [
-            h('span', { key: 'label', className: 'odq-bar-label' }, 'OD'),
-            h('span', { key: 'track', className: 'odq-bar-track' },
-              h('span', {
+            h('span', { key: 'bars', className: 'odq-mini-stack' },
+              summary.windows.map((entry, index) => h('span', {
+                key: `${entry.key}-${index}`,
+                className: 'odq-mini-track',
+              }, h('span', {
                 key: 'fill',
-                className: `odq-bar-fill ${fillTone(summary.pct)}`,
-                style: { width: `${Math.max(0, Math.min(100, summary.pct))}%` },
-              })),
+                className: `odq-mini-fill ${fillTone(entry.remainingPct)}`,
+                style: { width: `${Math.max(0, Math.min(100, entry.remainingPct))}%` },
+              })))),
             h('span', { key: 'pct', className: 'odq-bar-pct' }, pctText(summary.pct)),
           ]
         : summary.label
+
+      const pillTitle = summary.mode === 'bar'
+        ? `OpenDesign ${summary.windows.map((entry) => `${shortCode(entry.durationSeconds)} ${pctText(entry.remainingPct)}`).join(' · ')}`
+        : 'OpenDesign 套餐额度'
 
       return h('div', { className: 'odq-wrap', ref: anchorRef }, [
         h('button', {
           key: 'pill',
           type: 'button',
           className: summary.mode === 'bar' ? 'odq-bar' : 'odq-pill',
-          title: 'OpenDesign 套餐额度',
+          title: pillTitle,
           onClick: () => {
             setOpen((value) => !value)
             if (!open) void load(false)
@@ -381,6 +392,13 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots'],
       apply(ctx) {
+        let modelDirectories = null
+        ctx.inject(['modelDirectories'], (scope) => { modelDirectories = scope.modelDirectories })
+        const directoryAccess = {
+          directoryFor: (sessionId) => directoryFor(modelDirectories, sessionId),
+          available: () => modelDirectories !== null,
+        }
+
         ctx.effect(() => {
           const style = document.createElement('style')
           style.setAttribute('data-plugin', 'local-od-quota')
@@ -388,6 +406,20 @@ window.__ModuleLoader__.load({
           document.head.appendChild(style)
           return () => { style.remove() }
         }, 'local-od-quota: styles')
+
+        ctx.effect(() => {
+          try {
+            return ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
+              name: 'conversation.input.right',
+              id: 'local-od-quota-pill',
+              order: 42,
+              inject: (sessionId) => ({ sessionId, directories: directoryAccess }),
+            }, Pill))
+          } catch (error) {
+            console.error('local-od-quota: could not register the pill', error)
+            return () => {}
+          }
+        }, 'local-od-quota: pill')
 
         ctx.effect(() => {
           try {
