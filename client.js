@@ -40,7 +40,7 @@ window.__ModuleLoader__.load({
       .odq-win-fill.warn,.odq-bar-fill.warn{background:#eab308}
       .odq-win-fill.bad,.odq-bar-fill.bad{background:#ef4444}
       .odq-wrap{position:relative;display:inline-flex}
-      .odq-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:9999;min-width:250px;max-width:min(88vw,340px);padding:12px 14px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.28));background:var(--dsw-alias-bg-layer-3,#fff);color:var(--dsw-alias-label-primary,#222);box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:12px;line-height:1.55}
+      .odq-pop{z-index:99999;min-width:250px;max-width:min(88vw,340px);padding:12px 14px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.28));background:var(--dsw-alias-bg-layer-3,#fff);color:var(--dsw-alias-label-primary,#222);box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:12px;line-height:1.55;box-sizing:border-box}
       .odq-pop-title{font-size:13px;font-weight:600;margin-bottom:8px}
       .odq-row{display:flex;justify-content:space-between;gap:12px;padding:2px 0}
       .odq-row span:first-child{opacity:.7}
@@ -204,6 +204,7 @@ window.__ModuleLoader__.load({
       const [snapshot, setSnapshot] = React.useState(null)
       const [open, setOpen] = React.useState(false)
       const [busy, setBusy] = React.useState(false)
+      const [popPos, setPopPos] = React.useState(null)
       const anchorRef = React.useRef(null)
 
       const load = React.useCallback(async (refresh) => {
@@ -232,6 +233,46 @@ window.__ModuleLoader__.load({
         return () => {
           document.removeEventListener('keydown', onKey)
           document.removeEventListener('mousedown', onDown)
+        }
+      }, [open])
+
+      React.useEffect(() => {
+        if (!open) {
+          setPopPos(null)
+          return undefined
+        }
+        const place = () => {
+          const el = anchorRef.current
+          if (el === null) return
+          const rect = el.getBoundingClientRect()
+          const margin = 8
+          const width = Math.min(340, Math.max(240, window.innerWidth - margin * 2))
+          let left = rect.right - width
+          left = Math.max(margin, Math.min(left, Math.max(margin, window.innerWidth - width - margin)))
+          const aboveSpace = rect.top - margin - 6
+          const belowSpace = window.innerHeight - rect.bottom - margin - 6
+          if (aboveSpace >= 140 || aboveSpace >= belowSpace) {
+            setPopPos({
+              left,
+              width,
+              bottom: window.innerHeight - rect.top + 6,
+              maxHeight: Math.max(120, aboveSpace),
+            })
+          } else {
+            setPopPos({
+              left,
+              width,
+              top: rect.bottom + 6,
+              maxHeight: Math.max(120, belowSpace),
+            })
+          }
+        }
+        place()
+        window.addEventListener('resize', place)
+        window.addEventListener('scroll', place, true)
+        return () => {
+          window.removeEventListener('resize', place)
+          window.removeEventListener('scroll', place, true)
         }
       }, [open])
 
@@ -276,7 +317,22 @@ window.__ModuleLoader__.load({
             if (!open) void load(false)
           },
         }, pillContent),
-        open ? h('div', { key: 'pop', className: 'odq-pop' }, [
+        open ? h('div', {
+          key: 'pop',
+          className: 'odq-pop',
+          style: popPos === null
+            ? { position: 'fixed', visibility: 'hidden' }
+            : {
+                position: 'fixed',
+                left: `${popPos.left}px`,
+                width: `${popPos.width}px`,
+                maxHeight: `${popPos.maxHeight}px`,
+                overflowY: 'auto',
+                ...(popPos.bottom !== undefined
+                  ? { bottom: `${popPos.bottom}px` }
+                  : { top: `${popPos.top}px` }),
+              },
+        }, [
           h('div', { key: 'title', className: 'odq-pop-title' }, 'OpenDesign 套餐额度'),
           ...windowNodes(snapshot),
           ...detailRows(snapshot).map((row) => h('div', { key: row.key, className: 'odq-row' }, [
