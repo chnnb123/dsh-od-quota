@@ -10,8 +10,8 @@
   - 输入框下方一个很小的 `OD` 胶囊，点开即额度面板
   - 面板里可以直接粘贴会话 Cookie 并保存
 - **DSH 网页端**
+  - 输入框右侧双绿条额度药丸（5h / 7d），点开看明细
   - 设置页 `OpenDesign 额度`：查看额度、粘贴 / 清除 Cookie
-  - 输入框旁不额外放药丸（避免和其他额度插件重复）
 
 ## 安装
 
@@ -24,7 +24,7 @@ dsh plugin --profile web add /path/to/local-od-quota
 或者直接从 GitHub：
 
 ```sh
-dsh plugin --profile web add git+https://github.com/<owner>/<repo>.git
+dsh plugin --profile web add git+https://github.com/chnnb123/dsh-od-quota.git
 ```
 
 装完重启引擎（桌面端重启 DSH）。
