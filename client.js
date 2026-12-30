@@ -95,8 +95,7 @@ window.__ModuleLoader__.load({
     function pctText(value) {
       const number = Number(value)
       if (!Number.isFinite(number)) return '—'
-      const rounded = Math.round(number * 10) / 10
-      return Number.isInteger(rounded) ? `${rounded}%` : `${rounded.toFixed(1)}%`
+      return `${number.toFixed(1)}%`
     }
 
     function toneClass(pct) {
