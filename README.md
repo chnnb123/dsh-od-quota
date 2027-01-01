@@ -45,6 +45,10 @@ dsh plugin --profile web add git+https://github.com/chnnb123/dsh-od-quota.git
 - 授权过期时面板会提示重新登录。
 - 桌面版与网页版使用同一套 web 客户端，安装后即可使用。
 
+## 更新说明
+
+见 [CHANGELOG.md](CHANGELOG.md)。
+
 ## License
 
 MIT
