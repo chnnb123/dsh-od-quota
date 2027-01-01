@@ -250,23 +250,36 @@ window.__ModuleLoader__.load({
       const startLogin = async () => {
         setLoginBusy(true)
         setLoginMessage('')
+        let loginWindow = null
+        try { loginWindow = window.open('about:blank', '_blank') } catch {}
+        if (loginWindow) {
+          try { loginWindow.opener = null } catch {}
+        }
         try {
           const result = await call(LOGIN_START_PATH, { method: 'POST' })
           const body = result.body && typeof result.body === 'object' ? result.body : {}
           if (result.ok && (body.state === 'waiting' || body.state === 'approved')) {
             setLogin(body)
             if (body.activationUrl) {
-              window.open(body.activationUrl, '_blank', 'noopener')
+              if (loginWindow) {
+                loginWindow.location.href = body.activationUrl
+              } else {
+                window.open(body.activationUrl, '_blank')
+              }
               setLoginMessage('浏览器已打开，确认后自动刷新')
+            } else if (loginWindow) {
+              try { loginWindow.close() } catch {}
             }
             if (body.state === 'approved') {
               setLoginMessage('登录成功')
               await load(true)
             }
           } else {
+            if (loginWindow) { try { loginWindow.close() } catch {} }
             setLoginMessage(body.message || '无法开始登录')
           }
         } catch {
+          if (loginWindow) { try { loginWindow.close() } catch {} }
           setLoginMessage('无法连接 DSH')
         } finally {
           setLoginBusy(false)
@@ -452,23 +465,36 @@ window.__ModuleLoader__.load({
       const loginWithBrowser = async () => {
         setBusy(true)
         setMessage('')
+        let loginWindow = null
+        try { loginWindow = window.open('about:blank', '_blank') } catch {}
+        if (loginWindow) {
+          try { loginWindow.opener = null } catch {}
+        }
         try {
           const result = await call(LOGIN_START_PATH, { method: 'POST' })
           const body = result.body && typeof result.body === 'object' ? result.body : {}
           if (result.ok && (body.state === 'waiting' || body.state === 'approved')) {
             setLogin(body)
             if (body.activationUrl) {
-              window.open(body.activationUrl, '_blank', 'noopener')
+              if (loginWindow) {
+                loginWindow.location.href = body.activationUrl
+              } else {
+                window.open(body.activationUrl, '_blank')
+              }
               setMessage('浏览器已打开，请登录并确认授权')
+            } else if (loginWindow) {
+              try { loginWindow.close() } catch {}
             }
             if (body.state === 'approved') {
               setMessage('登录成功，已自动获取额度')
               await load(true)
             }
           } else {
+            if (loginWindow) { try { loginWindow.close() } catch {} }
             setMessage(body.message || '无法开始登录')
           }
         } catch {
+          if (loginWindow) { try { loginWindow.close() } catch {} }
           setMessage('无法连接 DSH')
         } finally {
           setBusy(false)
