@@ -16,6 +16,8 @@ window.__ModuleLoader__.load({
     const SNAPSHOT_PATH = '/api/od-quota/snapshot'
     const COOKIE_PATH = '/api/od-quota/cookie'
     const CLEAR_PATH = '/api/od-quota/clear'
+    const LOGIN_START_PATH = '/api/od-quota/login/start'
+    const LOGIN_STATUS_PATH = '/api/od-quota/login/status'
     const POLL_MS = 60_000
 
     const CSS = `
@@ -205,6 +207,9 @@ window.__ModuleLoader__.load({
       const [open, setOpen] = React.useState(false)
       const [busy, setBusy] = React.useState(false)
       const [popPos, setPopPos] = React.useState(null)
+      const [login, setLogin] = React.useState(null)
+      const [loginBusy, setLoginBusy] = React.useState(false)
+      const [loginMessage, setLoginMessage] = React.useState('')
       const anchorRef = React.useRef(null)
 
       const load = React.useCallback(async (refresh) => {
@@ -221,6 +226,52 @@ window.__ModuleLoader__.load({
         const timer = setInterval(tick, POLL_MS)
         return () => { live = false; clearInterval(timer) }
       }, [load])
+
+      React.useEffect(() => {
+        if (login === null || login.state !== 'waiting') return undefined
+        let live = true
+        const timer = setInterval(async () => {
+          try {
+            const result = await call(LOGIN_STATUS_PATH)
+            const body = result.ok && result.body && typeof result.body === 'object' ? result.body : null
+            if (!live || body === null) return
+            setLogin(body)
+            if (body.state === 'approved') {
+              setLoginMessage('登录成功')
+              await load(true)
+            } else if (body.state === 'expired' || body.state === 'denied' || body.state === 'error') {
+              setLoginMessage(body.message || '登录未完成')
+            }
+          } catch {}
+        }, 2000)
+        return () => { live = false; clearInterval(timer) }
+      }, [login === null ? null : login.state, load])
+
+      const startLogin = async () => {
+        setLoginBusy(true)
+        setLoginMessage('')
+        try {
+          const result = await call(LOGIN_START_PATH, { method: 'POST' })
+          const body = result.body && typeof result.body === 'object' ? result.body : {}
+          if (result.ok && (body.state === 'waiting' || body.state === 'approved')) {
+            setLogin(body)
+            if (body.activationUrl) {
+              window.open(body.activationUrl, '_blank', 'noopener')
+              setLoginMessage('浏览器已打开，确认后自动刷新')
+            }
+            if (body.state === 'approved') {
+              setLoginMessage('登录成功')
+              await load(true)
+            }
+          } else {
+            setLoginMessage(body.message || '无法开始登录')
+          }
+        } catch {
+          setLoginMessage('无法连接 DSH')
+        } finally {
+          setLoginBusy(false)
+        }
+      }
 
       React.useEffect(() => {
         if (!open) return undefined
@@ -276,10 +327,7 @@ window.__ModuleLoader__.load({
         }
       }, [open])
 
-      const fallbackVisible = directory === null && props.directories && typeof props.directories.available === 'function'
-        ? props.directories.available() === false
-        : false
-      if (provider === null && !fallbackVisible) return null
+      if (provider === null) return null
 
       const refresh = async () => {
         setBusy(true)
@@ -340,9 +388,21 @@ window.__ModuleLoader__.load({
             h('span', { key: 'value', className: row.className || '' }, row.value),
           ])),
           h('div', { key: 'actions', className: 'odq-actions' }, [
-            h('button', { key: 'refresh', type: 'button', className: 'odq-btn primary', disabled: busy, onClick: refresh }, busy ? '刷新中…' : '刷新'),
+            h('button', { key: 'login', type: 'button', className: 'odq-btn primary', disabled: loginBusy, onClick: startLogin }, loginBusy ? '处理中…' : '浏览器登录'),
+            h('button', { key: 'refresh', type: 'button', className: 'odq-btn', disabled: busy, onClick: refresh }, busy ? '刷新中…' : '刷新'),
           ]),
-          h('div', { key: 'hint', className: 'odq-muted' }, 'Cookie 在 设置 › OpenDesign 额度 中填写'),
+          loginMessage === '' ? null : h('div', { key: 'login-msg', className: 'odq-muted' }, loginMessage),
+          login !== null && login.state === 'waiting' && login.activationUrl
+            ? h('a', {
+                key: 'login-link',
+                href: login.activationUrl,
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                className: 'odq-muted',
+                style: { color: 'var(--dsw-alias-state-business-primary, #2563eb)' },
+              }, '打开登录页')
+            : null,
+          h('div', { key: 'hint', className: 'odq-muted' }, '也可在 设置 › OpenDesign 额度 查看完整设置'),
         ]) : null,
       ])
     }
@@ -352,6 +412,7 @@ window.__ModuleLoader__.load({
       const [draft, setDraft] = React.useState('')
       const [message, setMessage] = React.useState('')
       const [busy, setBusy] = React.useState(false)
+      const [login, setLogin] = React.useState(null)
 
       const load = React.useCallback(async (refresh) => {
         try {
@@ -367,6 +428,52 @@ window.__ModuleLoader__.load({
         const timer = setInterval(tick, POLL_MS)
         return () => { live = false; clearInterval(timer) }
       }, [load])
+
+      React.useEffect(() => {
+        if (login === null || login.state !== 'waiting') return undefined
+        let live = true
+        const timer = setInterval(async () => {
+          try {
+            const result = await call(LOGIN_STATUS_PATH)
+            const body = result.ok && result.body && typeof result.body === 'object' ? result.body : null
+            if (!live || body === null) return
+            setLogin(body)
+            if (body.state === 'approved') {
+              setMessage('登录成功，已自动获取额度')
+              await load(true)
+            } else if (body.state === 'expired' || body.state === 'denied' || body.state === 'error') {
+              setMessage(body.message || '登录未完成')
+            }
+          } catch {}
+        }, 2000)
+        return () => { live = false; clearInterval(timer) }
+      }, [login === null ? null : login.state, load])
+
+      const loginWithBrowser = async () => {
+        setBusy(true)
+        setMessage('')
+        try {
+          const result = await call(LOGIN_START_PATH, { method: 'POST' })
+          const body = result.body && typeof result.body === 'object' ? result.body : {}
+          if (result.ok && (body.state === 'waiting' || body.state === 'approved')) {
+            setLogin(body)
+            if (body.activationUrl) {
+              window.open(body.activationUrl, '_blank', 'noopener')
+              setMessage('浏览器已打开，请登录并确认授权')
+            }
+            if (body.state === 'approved') {
+              setMessage('登录成功，已自动获取额度')
+              await load(true)
+            }
+          } else {
+            setMessage(body.message || '无法开始登录')
+          }
+        } catch {
+          setMessage('无法连接 DSH')
+        } finally {
+          setBusy(false)
+        }
+      }
 
       const save = async () => {
         setBusy(true)
@@ -398,7 +505,7 @@ window.__ModuleLoader__.load({
         try {
           const result = await call(CLEAR_PATH, { method: 'POST' })
           if (result.ok) {
-            setMessage('Cookie 已清除')
+            setMessage('授权已清除')
             await load(true)
           } else {
             setMessage('清除失败')
@@ -425,23 +532,37 @@ window.__ModuleLoader__.load({
             ? h('div', { key: 'empty', className: 'odq-hint' }, '正在读取额度…')
             : rowNodes,
         ),
+        login !== null && login.state === 'waiting' && login.activationUrl
+          ? h('div', { key: 'login-wait', className: 'odq-card' }, [
+              h('div', { key: 't' }, '等待浏览器确认登录'),
+              h('div', { key: 'code', className: 'odq-hint' }, `授权码：${login.userCode || '—'}`),
+              h('a', {
+                key: 'url',
+                href: login.activationUrl,
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                style: { color: 'var(--dsw-alias-state-business-primary, #2563eb)', fontSize: '12px' },
+              }, '重新打开登录页'),
+            ])
+          : null,
         h('textarea', {
           key: 'cookie',
           className: 'odq-textarea',
           value: draft,
           rows: 4,
           spellCheck: false,
-          placeholder: '粘贴 OpenDesign 控制台 Cookie（不是 sk- Key）',
+          placeholder: '备用：粘贴 OpenDesign 控制台 Cookie（不是 sk- Key）',
           onChange: (event) => setDraft(event.target.value),
         }),
         h('div', { key: 'actions', className: 'odq-actions' }, [
-          h('button', { key: 'save', type: 'button', className: 'odq-btn primary', disabled: busy || draft.trim() === '', onClick: save }, busy ? '处理中…' : '保存 Cookie'),
+          h('button', { key: 'login', type: 'button', className: 'odq-btn primary', disabled: busy, onClick: loginWithBrowser }, busy ? '处理中…' : '浏览器登录'),
+          h('button', { key: 'save', type: 'button', className: 'odq-btn', disabled: busy || draft.trim() === '', onClick: save }, '保存 Cookie'),
           h('button', { key: 'refresh', type: 'button', className: 'odq-btn', disabled: busy, onClick: () => load(true) }, '刷新额度'),
-          h('button', { key: 'clear', type: 'button', className: 'odq-btn', disabled: busy, onClick: clear }, '清除 Cookie'),
+          h('button', { key: 'clear', type: 'button', className: 'odq-btn', disabled: busy, onClick: clear }, '清除授权'),
         ]),
         message === '' ? null : h('div', { key: 'msg', className: 'odq-msg' }, message),
         h('div', { key: 'hint', className: 'odq-hint' },
-          '获取方式：浏览器登录 open-design.ai → 方案与余额 → F12 的 Network 里找 coding-plan-usage 请求 → 复制 Request Headers 中 cookie 的完整值。'),
+          '点「浏览器登录」会打开 OpenDesign 登录页，确认后自动获取额度，无需手动复制 Cookie。下方 Cookie 输入框仅作为备用。'),
       ].filter(Boolean))
     }
 
